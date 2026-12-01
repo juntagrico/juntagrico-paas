@@ -1448,8 +1448,14 @@ class EnvFormViewTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user('owner')
         self.app = App.objects.create(name='foo', port=8010, user=self.owner)
-        AppEnv.objects.create(app=self.app)
         self.client.force_login(self.owner)
+
+    def test_get_creates_missing_app_env(self):
+        """GET to the first setup form creates an environment for the app."""
+        resp = self.client.get(f'/ca/env/form/{self.app.id}/')
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(AppEnv.objects.filter(app=self.app).exists())
 
     def test_post_passes_password_env(self):
         """POST to env_form passes PASSWORD_ENV to the setup subprocess."""
@@ -1482,6 +1488,7 @@ class EnvFormViewTests(TestCase):
         self.assertTrue(call_kwargs['env'][PASSWORD_ENV])
         # Response should contain the password in context
         self.assertEqual(resp.status_code, 200)
+        self.assertTrue(AppEnv.objects.filter(app=self.app).exists())
 
 
 # The repo_source view lets the user choose between a clone URL and GitHub.

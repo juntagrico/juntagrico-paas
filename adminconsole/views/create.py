@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from adminconsole.config import test_localhost
 from adminconsole.decorators import owner_of_app
-from adminconsole.models import App
+from adminconsole.models import App, AppEnv
 from adminconsole.forms import (
     ProjectForm,
     AppForm,
@@ -127,9 +127,10 @@ def cookiecutter_form(request, app_id):
 @owner_of_app
 def env_form(request, app_id):
     app = get_object_or_404(App, pk=app_id)
+    app_env, _ = AppEnv.objects.get_or_create(app=app)
     if request.method == 'POST':
-        form = EnvForm(request.POST, instance=app.env)
-        formset = AppEnvVarFormSet(request.POST, instance=app.env)
+        form = EnvForm(request.POST, instance=app_env)
+        formset = AppEnvVarFormSet(request.POST, instance=app_env)
         if form.is_valid() and formset.is_valid():
             form.save()
             formset.save()
@@ -161,8 +162,8 @@ def env_form(request, app_id):
                 },
             )
     else:
-        form = EnvForm(instance=app.env)
-        formset = AppEnvVarFormSet(instance=app.env)
+        form = EnvForm(instance=app_env)
+        formset = AppEnvVarFormSet(instance=app_env)
     return render(
         request,
         'app/env.html',
