@@ -29,7 +29,7 @@ RUN --mount=type=secret,id=git_token,required=true \
     && test -n "$git_repo" || (echo "git_repo build arg is required" && exit 1) \
     && git init -b main /code \
     && git -C /code remote add origin "$git_repo" \
-    && git -C /code fetch --depth 1 -o "Authorization: Basic $(echo -n "x-access-token:${GIT_TOKEN}" | base64 -w0)" origin "$git_ref" \
+    && git -c http.extraheader="Authorization: Basic $(echo -n "x-access-token:${GIT_TOKEN}" | base64 -w0)" -C /code fetch --depth 1 origin "$git_ref" \
     && git -C /code checkout FETCH_HEAD \
     && mkdir /export \
     && git -C /code archive HEAD | tar -x -C /export
