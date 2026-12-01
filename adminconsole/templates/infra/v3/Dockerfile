@@ -24,8 +24,9 @@ RUN echo "Break Docker Cache: {% now "Y-m-d H:i:s.u" %}"
 # If git_token secret is provided, use it to authenticate with GitHub (for private repos).
 # The token is passed as a BuildKit secret so it never appears in image layers.
 {% if has_git_token %}
-RUN --mount=type=secret,id=git_token,env=GIT_TOKEN \
-    test -n "$git_repo" || (echo "git_repo build arg is required" && exit 1) \
+RUN --mount=type=secret,id=git_token,required=true \
+    GIT_TOKEN="$(cat /run/secrets/git_token)" \
+    && test -n "$git_repo" || (echo "git_repo build arg is required" && exit 1) \
     && git init -b main /code \
     && git -C /code remote add origin "$git_repo" \
     && git -C /code fetch --depth 1 -o "Authorization: Basic $(echo -n "x-access-token:${GIT_TOKEN}" | base64 -w0)" origin "$git_ref" \
