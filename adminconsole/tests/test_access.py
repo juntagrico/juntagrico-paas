@@ -302,6 +302,7 @@ class AppAccessTests(TestCase):
             patch('adminconsole.forms.get_available_cronjobs', return_value=[]),
             patch('adminconsole.views.app.docker.from_env') as app_docker,
             patch('adminconsole.views.tools.docker.from_env') as tools_docker,
+            patch('adminconsole.signals.subprocess.run'),
         ):
             app_docker.return_value.containers.get.return_value.exec_run.return_value = exec_result
             tools_docker.return_value.containers.get.return_value.exec_run.return_value = exec_result
