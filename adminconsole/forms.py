@@ -617,6 +617,10 @@ class AppAccessForm(forms.ModelForm):
             field_name: _permission_label(field_name)
             for field_name in AppAccess.permission_field_names()
         }
+        widgets = {
+            field_name: CheckboxInput(attrs={'class': 'form-check-input'})
+            for field_name in AppAccess.permission_field_names()
+        }
 
 
 class InvitationAcceptForm(forms.Form):

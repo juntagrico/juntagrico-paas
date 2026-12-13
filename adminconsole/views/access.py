@@ -73,7 +73,7 @@ def manage_access(request, app_id):
                     f'Einladung für {app.name}',
                     (
                         f'Du wurdest eingeladen, auf die App {app.name} zuzugreifen.\n\n'
-                        f'Öffne innerhalb von 7 Tagen diesen Link, um den Zugriff anzunehmen:\n'
+                        f'Öffne diesen Link, um den Zugriff anzunehmen:\n'
                         f'{invitation_url}\n'
                     ),
                     None,
