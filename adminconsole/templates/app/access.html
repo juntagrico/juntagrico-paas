@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h2>Zugriff auf {{ app.name }} verwalten</h2>
+    <p>Alle eingeladenen Personen können Logs und E-Mail-Texte ansehen. Weitere Funktionen lassen sich einzeln freigeben.</p>
+
+    <h3>Person einladen</h3>
+    <form method="post">
+        {% csrf_token %}
+        {{ invite_form.as_p }}
+        <button type="submit" class="btn btn-primary">Einladung senden</button>
+    </form>
+
+    <h3 class="mt-4">Aktiver Zugriff</h3>
+    {% if access_forms %}
+        {% for access, form in access_forms %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h4>{{ access.user.email }}</h4>
+                    <form action="{% url 'app-access-update' app.id access.id %}" method="post">
+                        {% csrf_token %}
+                        {{ form.as_p }}
+                        <button type="submit" class="btn btn-primary">Berechtigungen speichern</button>
+                    </form>
+                    <form action="{% url 'app-access-remove' app.id access.id %}" method="post" class="mt-2">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger">Zugriff entfernen</button>
+                    </form>
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <p>Es wurde noch niemand eingeladen.</p>
+    {% endif %}
+
+    <h3 class="mt-4">Ausstehende Einladungen</h3>
+    {% if invitations %}
+        <ul class="list-group">
+            {% for invitation in invitations %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>{{ invitation.email }} – gültig bis {{ invitation.expires_at|date:"d.m.Y H:i" }}</span>
+                    <form action="{% url 'app-invitation-cancel' app.id invitation.id %}" method="post">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Widerrufen</button>
+                    </form>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>Keine ausstehenden Einladungen.</p>
+    {% endif %}
+
+    <a href="{% url 'overview' app.id %}" class="btn btn-outline-secondary mt-3">Zurück zur App</a>
+{% endblock %}

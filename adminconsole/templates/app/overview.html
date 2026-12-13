@@ -23,7 +23,9 @@
     <div class="row mb-4">
         <div class="col-md-12">
             {% if staging %}
-                <a href="{% url 'overview' app.staging_of.id %}" class="btn btn-info">&larr; zurück</a>
+                {% if can_access_parent %}
+                    <a href="{% url 'overview' app.staging_of.id %}" class="btn btn-info">&larr; zurück</a>
+                {% endif %}
             {% endif %}
 
             <h3>Status</h3>
@@ -36,28 +38,34 @@
                 <div class="status-alert status-alert-healthy" style="display:none">
                     <div class="alert alert-success">
                         <p>Die Instanz läuft.</p>
-                        <form action="{% url 'app-stop' app.id %}" method="POST">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-danger">stoppen</button>
-                        </form>
-                        {% if staging %}
-                            <p class="staging-renew-msg" style="display:none">
-                                Diese Staging-App wird in {{ app.run_until|timeuntil }} automatisch gestoppt.
-                            </p>
-                            <form action="{% url 'staging-renew' app.id %}" method="POST" class="staging-renew-form" style="display:none">
+                        {% if can_deploy %}
+                            <form action="{% url 'app-stop' app.id %}" method="POST">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-warning">verlängern</button>
+                                <button type="submit" class="btn btn-danger">stoppen</button>
                             </form>
+                        {% endif %}
+                        {% if staging %}
+                            {% if can_deploy %}
+                                <p class="staging-renew-msg" style="display:none">
+                                    Diese Staging-App wird in {{ app.run_until|timeuntil }} automatisch gestoppt.
+                                </p>
+                                <form action="{% url 'staging-renew' app.id %}" method="POST" class="staging-renew-form" style="display:none">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-warning">verlängern</button>
+                                </form>
+                            {% endif %}
                         {% endif %}
                     </div>
                 </div>
                 <div class="status-alert status-alert-unhealthy" style="display:none">
                     <div class="alert alert-danger">
                         <p>Die Instanz läuft, ist aber <strong>ungesund</strong>.</p>
-                        <form action="{% url 'app-stop' app.id %}" method="POST">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-danger">stoppen</button>
-                        </form>
+                        {% if can_deploy %}
+                            <form action="{% url 'app-stop' app.id %}" method="POST">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-danger">stoppen</button>
+                            </form>
+                        {% endif %}
                     </div>
                 </div>
                 <div class="status-alert status-alert-starting" style="display:none">
@@ -69,14 +77,16 @@
                     <div class="alert alert-danger">
                         <p>Die Instanz ist nicht aktiv.</p>
                         <p class="mb-2">Einige Funktionen sind erst verfügbar, wenn die Instanz gestartet wird.</p>
-                        <form action="{% url 'app-start' app.id %}" method="POST">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-success">starten</button>
-                        </form>
+                        {% if can_deploy %}
+                            <form action="{% url 'app-start' app.id %}" method="POST">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-success">starten</button>
+                            </form>
+                        {% endif %}
                     </div>
                 </div>
             </div>
-            {% if staging %}
+            {% if staging and can_access_parent %}
                 <div class="alert alert-warning">
                     <h4>Staging</h4>
                     <p>
@@ -101,11 +111,15 @@
             {% if 'adminconsole.view_app' in perms %}
                 <a href="{% url 'admin:adminconsole_app_change' app.id %}" class="btn btn-outline-secondary mb-1">Im Admin bearbeiten</a>
             {% endif %}
+            {% if is_app_owner %}
+                <a href="{% url 'app-access' app.id %}" class="btn btn-outline-secondary mb-1">Zugriff verwalten</a>
+            {% endif %}
             <a href="https://{{ app.domains.first.name }}" class="btn btn-primary mb-1" target="_blank">
                 Seite öffnen
             </a>
         </div>
     </div>
+    {% if can_deploy %}
     <div class="row mb-4">
         <div class="col-md-12">
             <h3>Deploy</h3>
@@ -162,6 +176,7 @@
                 </div>
 
                 {% if not staging %}
+                {% if can_access_staging or is_app_owner %}
                     <div class="col-md-6">
                         <div class="card mb-3">
                             <h4 class="card-header">Staging{% if app.stagings.exists %} <span class="app-status-badge" data-app-name="{{ app.stagings.first.name }}"></span>{% endif %}</h4>
@@ -196,13 +211,16 @@
                         </div>
                     </div>
                 {% endif %}
+                {% endif %}
             </div>
         </div>
     </div>
+    {% endif %}
+    {% if can_deploy or can_manage_settings or can_manage_domains or can_manage_cronjobs %}
     <div class="row mb-4">
         <div class="col-md-12">
             <h3>Setup</h3>
-            {% if app.version == 3 %}
+            {% if can_deploy and app.version == 3 %}
                 <div class="alert alert-info mb-3">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-info-circle" viewBox="0 0 16 16">
                         <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16"/>
@@ -212,7 +230,7 @@
                 </div>
             {% endif %}
             <div class="row">
-                {% if staging %}
+                {% if staging and can_deploy %}
                     <div class="col-md-6">
                         <div class="card mb-3">
                             <h4 class="card-header">Daten Kopieren</h4>
@@ -235,6 +253,7 @@
                         </div>
                     </div>
                 {% endif %}
+                {% if can_manage_settings %}
                 <div class="col-md-6">
                     <div class="card mb-3">
                         <h4 class="card-header">Einstellungen</h4>
@@ -270,6 +289,8 @@
                         </div>
                     </div>
                 </div>
+                {% endif %}
+                {% if can_deploy %}
                 <div class="col-md-6">
                     <div class="card mb-3">
                         <h4 class="card-header">Infrastruktur-Version</h4>
@@ -302,7 +323,8 @@
                         </div>
                     </div>
                 </div>
-                {% if app.version < 3 %}
+                {% endif %}
+                {% if can_deploy and app.version < 3 %}
                 <div class="col-md-6">
                     <div class="card mb-3">
                         <h4 class="card-header">Python Version</h4>
@@ -333,6 +355,7 @@
                     </div>
                 </div>
                 {% endif %}
+                {% if can_manage_domains %}
                 <div class="col-md-6">
                     <div class="card mb-3">
                         <h4 class="card-header">Domains verwalten</h4>
@@ -346,6 +369,8 @@
                         </div>
                     </div>
                 </div>
+                {% endif %}
+                {% if can_manage_cronjobs %}
                 <div class="col-md-6">
                     <div class="card mb-3">
                         <h4 class="card-header">Cronjobs verwalten</h4>
@@ -357,9 +382,11 @@
                         </div>
                     </div>
                 </div>
+                {% endif %}
             </div>
         </div>
     </div>
+    {% endif %}
     <div class="row mb-4">
         <div class="col-md-12">
             <h3>Admin-Tools</h3>
@@ -379,6 +406,7 @@
                         </div>
                     </div>
                 </div>
+                {% if can_update_permissions %}
                 <div class="col-md-6">
                     <div class="card mb-3">
                         <h4 class="card-header">Berechtigungen aktualisieren</h4>
@@ -398,6 +426,8 @@
                         </div>
                     </div>
                 </div>
+                {% endif %}
+                {% if can_export %}
                 <div class="col-md-6">
                     <div class="card mb-3">
                         <h4 class="card-header">Daten exportieren</h4>
@@ -416,6 +446,8 @@
                         </div>
                     </div>
                 </div>
+                {% endif %}
+                {% if can_create_cache_tables %}
                 <div class="col-md-6">
                     <div class="card mb-3">
                         <h4 class="card-header">Cache-Tabelle erstellen</h4>
@@ -440,6 +472,8 @@
                         </div>
                     </div>
                 </div>
+                {% endif %}
+                {% if can_create_depot_lists %}
                 <div class="col-md-6">
                     <div class="card mb-3">
                         <h4 class="card-header">Depotliste erzeugen</h4>
@@ -463,6 +497,8 @@
                         </div>
                     </div>
                 </div>
+                {% endif %}
+                {% if can_cleanup_richtext %}
                 <div class="col-md-6">
                     <div class="card mb-3">
                         <h4 class="card-header">Rich-Text bereinigen</h4>
@@ -477,6 +513,7 @@
                         </div>
                     </div>
                 </div>
+                {% endif %}
                 {% if request.user.is_staff %}
                     <div class="col-md-6">
                         <div class="card mb-3">

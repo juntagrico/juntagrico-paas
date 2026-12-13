@@ -6,7 +6,7 @@ This guide covers only what an existing Django/Juntagrico project needs to work 
 
 The PaaS checks out the project repository and builds its own app container. Keep a `requirements.txt` and `manage.py` in the repository root. The PaaS installs the requirements and runs Django management commands from that root; it does not use a project-provided Dockerfile or startup script.
 
-The PaaS runs the configured WSGI application with Gunicorn. For the V2 architecture (the default), install Gunicorn by including it in `requirements.txt`; the V3 architecture will install the latest version automatically. If you want to isntall a specific version: V3 requires `gunicorn>=25.1.0`.
+The PaaS runs the configured WSGI application with Gunicorn. For the V2 architecture (the default), install Gunicorn by including it in `requirements.txt`; the V3 architecture will install the latest version automatically. If you want to install a specific version: V3 requires `gunicorn>=25.1.0`.
 Make sure the WSGI module is importable and exposes `application`. If the WSGI setting is not in `{appname}/wsgi.py`, contact the system administrator.
 
 ## Use the PaaS environment

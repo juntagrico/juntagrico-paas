@@ -6,7 +6,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from adminconsole.decorators import owner_of_app
+from adminconsole.decorators import app_access, owner_of_app
 from adminconsole.models import App
 from adminconsole.util import parse_log_file
 from adminconsole.views.generic import audit_log, client_address
@@ -94,7 +94,7 @@ def create(request, app_id):
 
 
 @require_POST
-@owner_of_app
+@app_access('deploy')
 def clone_db(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     audit_log.info(
@@ -122,7 +122,7 @@ def clone_db(request, app_id):
 
 
 @require_POST
-@owner_of_app
+@app_access('deploy')
 def renew(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     audit_log.info(
@@ -136,7 +136,7 @@ def renew(request, app_id):
     return redirect('overview', app.id)
 
 
-@owner_of_app
+@app_access()
 def result(request, app_id):
     """Show the setup result for a staging app with a retry button on failure."""
     app = get_object_or_404(App, pk=app_id)

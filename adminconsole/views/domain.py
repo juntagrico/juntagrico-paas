@@ -6,13 +6,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from adminconsole.decorators import owner_of_app, owner_of_domain
+from adminconsole.decorators import app_access, domain_access
 from adminconsole.forms import DomainForm
 from adminconsole.models import App, Domain
 from adminconsole.views.generic import audit_log, client_address
 
 
-@owner_of_app
+@app_access('manage_domains')
 def manage(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     if request.method == 'POST':
@@ -44,7 +44,7 @@ def manage(request, app_id):
     )
 
 
-@owner_of_app
+@app_access('manage_domains')
 @login_required
 def add(request, app_id, pid):
     app = get_object_or_404(App, pk=app_id)
@@ -56,7 +56,7 @@ def add(request, app_id, pid):
     return render(request, 'flow/wait_next.html', render_dict)
 
 
-@owner_of_domain
+@domain_access('manage_domains')
 @require_POST
 def remove(request, domain_id):
     domain = get_object_or_404(Domain, pk=domain_id)
@@ -72,7 +72,7 @@ def remove(request, domain_id):
     return redirect(reverse('domain-manage', args=[app.id]))
 
 
-@owner_of_domain
+@domain_access('manage_domains')
 @require_POST
 def renew(request, domain_id):
     domain = get_object_or_404(Domain, pk=domain_id)

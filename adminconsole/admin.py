@@ -10,6 +10,8 @@ from adminconsole.models import (
     Domain,
     AppCronjob,
     JuntagricoVersion,
+    AppAccess,
+    AppInvitation,
 )
 
 
@@ -26,6 +28,25 @@ class DomainInline(admin.TabularInline):
 class AppEnvVarInline(admin.TabularInline):
     model = AppEnvVar
     extra = 1
+
+
+class AppAccessInline(admin.TabularInline):
+    model = AppAccess
+    fields = ('user', *AppAccess.permission_field_names())
+    extra = 0
+
+
+class AppInvitationInline(admin.TabularInline):
+    model = AppInvitation
+    readonly_fields = tuple(
+        field.name for field in AppInvitation._meta.fields if field.name != 'app'
+    )
+    fields = readonly_fields
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 class AppEnvAdmin(admin.ModelAdmin):
@@ -48,7 +69,7 @@ class AppAdmin(admin.ModelAdmin):
     ]
     search_fields = ['name', 'port']
     list_filter = ('python_version', 'version', 'isolated_network')
-    inlines = [AppCronjobInline, DomainInline]
+    inlines = [AppCronjobInline, DomainInline, AppAccessInline, AppInvitationInline]
     readonly_fields = ['appenv_link']
 
     @admin.display(description='AppEnv bearbeiten')

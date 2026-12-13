@@ -4,13 +4,13 @@ from django.conf import settings
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
-from adminconsole.decorators import owner_of_app
+from adminconsole.decorators import app_access
 from adminconsole.forms import CronjobForm
 from adminconsole.models import App
 from adminconsole.views.generic import audit_log, client_address
 
 
-@owner_of_app
+@app_access('manage_cronjobs')
 def manage(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     if request.method == 'POST':

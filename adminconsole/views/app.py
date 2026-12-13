@@ -16,7 +16,7 @@ from django.views.decorators.http import require_POST
 from docker.errors import APIError, DockerException, NotFound
 from django_otp import user_has_device
 
-from adminconsole.decorators import owner_of_app
+from adminconsole.decorators import app_access
 from adminconsole.forms import EnvForm, BranchForm, AppEnvVarFormSet
 from adminconsole.models import App
 from adminconsole.util import (
@@ -38,7 +38,7 @@ from adminconsole.views.generic import (
 
 
 @require_POST
-@owner_of_app
+@app_access('deploy')
 def start(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     audit_log.info(
@@ -57,7 +57,7 @@ def start(request, app_id):
 
 
 @require_POST
-@owner_of_app
+@app_access('deploy')
 def stop(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     audit_log.info(
@@ -99,7 +99,7 @@ def reset_admin_password(request, app_id):
     )
 
 
-@owner_of_app
+@app_access()
 def overview(request, app_id):
     app = get_object_or_404(App, pk=app_id)
 
@@ -116,19 +116,28 @@ def overview(request, app_id):
         return redirect('ca-create-env', app_id=app.id)
 
     running = app.running
+    staging_app = app.stagings.first()
 
     juntagrico_badge = get_juntagrico_version_badge(app.juntagrico_version)
+    permissions = app.permissions_for_user(request.user)
     renderdict = {
         'app': app,
         'running': running,
         'staging': staging,
+        'is_app_owner': app.is_owner(request.user),
+        'permissions': permissions,
+        **{f'can_{name}': allowed for name, allowed in permissions.items()},
+        'can_access_staging': bool(staging_app and staging_app.user_can(request.user)),
+        'can_access_parent': bool(
+            app.staging_of and app.staging_of.user_can(request.user)
+        ),
         'has_2fa': user_has_device(request.user),
         'juntagrico_badge': juntagrico_badge,
     }
     return render(request, 'app/overview.html', renderdict)
 
 
-@owner_of_app
+@app_access()
 def show_result(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     sections = parse_log_file(app)
@@ -140,7 +149,7 @@ def show_result(request, app_id):
     )
 
 
-@owner_of_app
+@app_access('manage_settings')
 def env(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     app_env = app.env
@@ -202,7 +211,7 @@ def env(request, app_id):
     )
 
 
-@owner_of_app
+@app_access('manage_settings')
 def show_env(request, app_id):
     """Display current Django settings by running diffsettings in the container, hiding sensitive values."""
     app = get_object_or_404(App, pk=app_id)
@@ -270,7 +279,7 @@ def show_env(request, app_id):
     )
 
 
-@owner_of_app
+@app_access('deploy')
 def change_branch(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     error = ''
@@ -296,7 +305,7 @@ def change_branch(request, app_id):
     )
 
 
-@owner_of_app
+@app_access('create_depot_lists')
 @confirm_post('Depotliste generieren', 'Depotliste erzeugen')
 def generate_depot_list(request, app_id):
     app = get_object_or_404(App, pk=app_id)
@@ -318,7 +327,7 @@ def generate_depot_list(request, app_id):
     return render(request, 'flow/done_next.html', render_dict)
 
 
-@owner_of_app
+@app_access()
 def mailtexts(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     name = app.name
@@ -357,7 +366,7 @@ def _stream_dumpdata(container, cmd):
         yield chunk
 
 
-@owner_of_app
+@app_access('export')
 @confirm_password('Daten exportieren (JSON)', 'Exportieren')
 def dumpdata(request, app_id):
     app = get_object_or_404(App, pk=app_id)
@@ -405,7 +414,7 @@ def _stream_pgdump(app):
         proc.wait()
 
 
-@owner_of_app
+@app_access('export')
 @confirm_password('Daten exportieren (SQL)', 'Exportieren')
 def pgdump(request, app_id):
     app = get_object_or_404(App, pk=app_id)
@@ -422,7 +431,7 @@ def pgdump(request, app_id):
     return response
 
 
-@owner_of_app
+@app_access()
 def logs(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     name = app.name
@@ -458,7 +467,7 @@ def logs(request, app_id):
 
 
 @require_POST
-@owner_of_app
+@app_access('create_cache_tables')
 def create_cache_table(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     audit_log.info(
@@ -483,7 +492,7 @@ def create_cache_table(request, app_id):
     return redirect('overview', app_id)
 
 
-@owner_of_app
+@app_access()
 def versions(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     name = app.name

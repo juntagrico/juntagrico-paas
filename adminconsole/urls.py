@@ -5,6 +5,7 @@ from django.urls import path, include
 from two_factor.urls import urlpatterns as two_factor_urls
 
 from adminconsole.views import (
+    access,
     git,
     create,
     staging,
@@ -23,6 +24,23 @@ urlpatterns = [
     path('profile', generic.profile, name='profile'),
     path('', generic.home, name='home'),
     path('overview/<int:app_id>/', app.overview, name='overview'),
+    path('app/<int:app_id>/access/', access.manage_access, name='app-access'),
+    path(
+        'app/<int:app_id>/access/<int:access_id>/update/',
+        access.update_access,
+        name='app-access-update',
+    ),
+    path(
+        'app/<int:app_id>/access/<int:access_id>/remove/',
+        access.remove_access,
+        name='app-access-remove',
+    ),
+    path(
+        'app/<int:app_id>/invitations/<int:invitation_id>/cancel/',
+        access.cancel_invitation,
+        name='app-invitation-cancel',
+    ),
+    path('invite/<str:token>/', access.accept_invitation, name='app-invite-accept'),
     path('app/<int:app_id>/start/', app.start, name='app-start'),
     path('app/<int:app_id>/stop/', app.stop, name='app-stop'),
     path(

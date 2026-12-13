@@ -22,12 +22,15 @@ from adminconsole.util import generate_password
 from adminconsole.util.admin import ADMIN_USERNAME, PASSWORD_ENV
 from adminconsole.util.create_app import find_port
 from adminconsole.util.git import git_push_app
-from adminconsole.views.generic import audit_log, client_address
+from adminconsole.views.generic import audit_log, client_address, user_can_add_app
 
 
 @login_required
 def app_form(request):
     user = request.user
+    if not user_can_add_app(user):
+        return redirect('home')
+
     if request.method == 'POST':
         app = App(
             user=user,

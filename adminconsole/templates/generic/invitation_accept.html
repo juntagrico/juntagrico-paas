@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <h2>Einladung für {{ app.name }}</h2>
+    <p>Der Zugriff wurde an {{ email }} vergeben.</p>
+    {% if existing_user %}
+        <p>Bestätige, dass du diese Einladung annehmen möchtest.</p>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="accept" value="yes">
+            <button type="submit" class="btn btn-primary">Einladung annehmen</button>
+        </form>
+    {% else %}
+        {% if email_registered %}
+            <p>Für diese E-Mail-Adresse gibt es bereits ein Konto. Melde dich mit diesem oder einem anderen Konto an, um die Einladung anzunehmen.</p>
+        {% else %}
+            <p>Du kannst ein neues Konto erstellen oder dich mit einem bestehenden Konto anmelden.</p>
+            <form method="post">
+                {% csrf_token %}
+                {{ form.as_p }}
+                <button type="submit" class="btn btn-primary">Konto erstellen und Einladung annehmen</button>
+            </form>
+        {% endif %}
+        <a href="{{ login_url }}" class="btn btn-outline-primary mt-2">Mit bestehendem Konto anmelden</a>
+    {% endif %}
+{% endblock %}

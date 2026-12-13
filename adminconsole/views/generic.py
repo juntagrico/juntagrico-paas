@@ -7,15 +7,25 @@ from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.management import call_command
+from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import render, redirect
 
 from adminconsole.forms import ProfileForm
-from adminconsole.models import App
+from adminconsole.models import App, AppInvitation
 from adminconsole.util import get_juntagrico_version_badge, pid_finished
 from adminconsole.util.docker import get_container_statuses
 
 audit_log = logging.getLogger('adminconsole.audit')
+
+
+def user_can_add_app(user):
+    if user.is_superuser:
+        return True
+    has_app = App.objects.filter(Q(user=user) | Q(accesses__user=user)).exists()
+    was_invited = AppInvitation.objects.filter(accepted_by=user).exists()
+    return not has_app and not was_invited
+
 
 # wrong passwords in a row before the session is logged out
 MAX_PASSWORD_FAILURES = 5
@@ -99,8 +109,23 @@ def home(request):
     if superuser:
         available_apps = App.objects.filter(staging_of__isnull=True).order_by('name')
     else:
-        available_apps = request.user.app.filter(staging_of__isnull=True).order_by(
-            'name'
+        available_apps = (
+            App.objects.filter(
+                Q(user=request.user) | Q(accesses__user=request.user),
+                staging_of__isnull=True,
+            )
+            .distinct()
+            .order_by('name')
+        )
+        # collect staging apps, where user can't access main app:
+        available_apps |= (
+            App.objects.filter(
+                Q(user=request.user) | Q(accesses__user=request.user),
+                staging_of__isnull=False,
+            )
+            .exclude(staging_of__in=available_apps)
+            .distinct()
+            .order_by('name')
         )
     number_of_apps = available_apps.count()
     if number_of_apps == 1 and not superuser:
@@ -120,7 +145,7 @@ def home(request):
         {
             'grouped_apps': dict(sorted(grouped_apps.items())),
             'number_of_apps': number_of_apps,
-            'can_add_app': number_of_apps < 1 or superuser,
+            'can_add_app': user_can_add_app(request.user),
         },
     )
 
@@ -151,7 +176,9 @@ def health_status(request):
     if superuser:
         apps = App.objects.all()
     else:
-        apps = request.user.app.all()
+        apps = App.objects.filter(
+            Q(user=request.user) | Q(accesses__user=request.user)
+        ).distinct()
 
     app_names = set(apps.values_list('name', flat=True))
     app_versions = dict(apps.values_list('name', 'version'))
@@ -180,17 +207,14 @@ def app_health_status(request, app_id):
         return JsonResponse({'error': 'not found'}, status=404)
 
     # Check access
-    if (
-        not request.user.is_superuser
-        and not request.user.app.filter(pk=app_id).exists()
-    ):
+    if not app.user_can(request.user):
         return JsonResponse({'error': 'forbidden'}, status=403)
 
     # Collect the app name and its staging app name (if exists)
     names = [app.name]
     app_versions = {app.name: app.version}
     staging = app.stagings.first()
-    if staging:
+    if staging and staging.user_can(request.user):
         names.append(staging.name)
         app_versions[staging.name] = staging.version
 

@@ -102,6 +102,35 @@ class App(models.Model):
     def __str__(self):
         return self.name
 
+    def is_owner(self, user):
+        return user.is_authenticated and (user.is_superuser or self.user_id == user.id)
+
+    def user_can(self, user, permission=None):
+        if not user.is_authenticated:
+            return False
+        if self.is_owner(user):
+            return True
+        if permission is None:
+            return self.accesses.filter(user=user).exists()
+        if permission not in {
+            field.removeprefix('can_') for field in AppAccess.permission_field_names()
+        }:
+            raise ValueError(f'Unknown app permission: {permission}')
+        return self.permissions_for_user(user)[permission]
+
+    def permissions_for_user(self, user):
+        permission_fields = AppAccess.permission_field_names()
+        if not user.is_authenticated:
+            return {field.removeprefix('can_'): False for field in permission_fields}
+        if self.is_owner(user):
+            return {field.removeprefix('can_'): True for field in permission_fields}
+        access = self.accesses.filter(user=user).values(*permission_fields).first()
+        if access is None:
+            return {field.removeprefix('can_'): False for field in permission_fields}
+        return {
+            field.removeprefix('can_'): access[field] for field in permission_fields
+        }
+
     @property
     def dir(self):
         return Path(settings.PROJECTS_DIR) / self.name
@@ -351,3 +380,59 @@ class Domain(models.Model):
                 # platform subdomains are reserved: an app may only use its own
                 if not self.app_id or self.name != f'{self.app.name}.{platform_domain}':
                     raise ValidationError({'name': 'ungültige Domain'})
+
+
+class AppPermission(models.Model):
+    can_deploy = models.BooleanField(default=False)
+    can_manage_settings = models.BooleanField(default=False)
+    can_export = models.BooleanField(default=False)
+    can_manage_domains = models.BooleanField(default=False)
+    can_manage_cronjobs = models.BooleanField(default=False)
+    can_update_permissions = models.BooleanField(default=False)
+    can_create_cache_tables = models.BooleanField(default=False)
+    can_create_depot_lists = models.BooleanField(default=False)
+    can_cleanup_richtext = models.BooleanField(default=False)
+
+    @classmethod
+    def permission_field_names(cls):
+        return tuple(
+            field.name for field in cls._meta.fields if field.name.startswith('can_')
+        )
+
+    class Meta:
+        abstract = True
+
+
+class AppAccess(AppPermission):
+    app = models.ForeignKey(App, related_name='accesses', on_delete=models.CASCADE)
+    user = models.ForeignKey(
+        User, related_name='app_accesses', on_delete=models.CASCADE
+    )
+
+    class Meta:
+        unique_together = ('app', 'user')
+
+
+class AppInvitation(AppPermission):
+    app = models.ForeignKey(App, related_name='invitations', on_delete=models.CASCADE)
+    invited_by = models.ForeignKey(
+        User,
+        related_name='app_invitations_sent',
+        null=True,
+        on_delete=models.SET_NULL,
+    )
+    email = models.EmailField(max_length=254)
+    token_hash = models.CharField(max_length=64, unique=True)
+    accepted_by = models.ForeignKey(
+        User,
+        related_name='accepted_app_invitations',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
+    created_at = models.DateTimeField(auto_now=True)
+    expires_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ('app', 'email')

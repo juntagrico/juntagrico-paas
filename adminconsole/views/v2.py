@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from adminconsole.decorators import owner_of_app
+from adminconsole.decorators import app_access
 from adminconsole.forms import PythonVersionForm, RedeployForm
 from adminconsole.models import App
 from adminconsole.util import pid_finished
@@ -47,7 +47,7 @@ def _spawn_redeploy(app, step_title, extra_args=None, copy_data=False):
 
 
 @require_POST
-@owner_of_app
+@app_access('deploy')
 def set_version(request, app_id):
     app = get_object_or_404(App, id=app_id)
     try:
@@ -74,7 +74,7 @@ def set_version(request, app_id):
     return _spawn_redeploy(app, f'Version wechseln (V{old_version} → V{version})')
 
 
-@owner_of_app
+@app_access('deploy')
 def redeploy(request, app_id, upgrade=False):
     app = get_object_or_404(App, pk=app_id)
 
@@ -137,7 +137,7 @@ def redeploy_with_form(request, app):
     )
 
 
-@owner_of_app
+@app_access('deploy')
 def show_progress(request, app_id, pid):
     app = get_object_or_404(App, pk=app_id)
     try:
@@ -210,7 +210,7 @@ def show_progress(request, app_id, pid):
     return JsonResponse(data)
 
 
-@owner_of_app
+@app_access('deploy')
 def set_python_version(request, app_id):
     app = get_object_or_404(App, pk=app_id)
 

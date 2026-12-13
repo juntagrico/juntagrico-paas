@@ -6,37 +6,50 @@ from django.shortcuts import get_object_or_404, redirect
 from adminconsole.models import App, Domain
 
 
-def owner_of_app(view):
-    @wraps(view)
-    def wrapper(request, *args, **kwargs):
-        if request.user.is_authenticated:
-            user = request.user
-            app = get_object_or_404(App, id=kwargs['app_id'])
-            if app.user.id == user.id or user.is_superuser:
-                return view(request, *args, **kwargs)
-            else:
+def app_access(permission=None, owner_only=False):
+    def decorator(view):
+        @wraps(view)
+        def wrapper(request, *args, **kwargs):
+            if request.user.is_authenticated:
+                app = get_object_or_404(App, id=kwargs['app_id'])
+                if owner_only:
+                    allowed = app.is_owner(request.user)
+                else:
+                    allowed = app.user_can(request.user, permission)
+                if allowed:
+                    return view(request, *args, **kwargs)
                 return redirect('home')
-        else:
+            else:
+                return redirect_to_login(request.get_full_path())
+
+        return wrapper
+
+    return decorator
+
+
+def owner_of_app(view):
+    return app_access(owner_only=True)(view)
+
+
+def domain_access(permission=None, owner_only=False):
+    def decorator(view):
+        @wraps(view)
+        def wrapper(request, *args, **kwargs):
+            if request.user.is_authenticated:
+                domain = get_object_or_404(Domain, id=kwargs['domain_id'])
+                if owner_only:
+                    allowed = domain.app.is_owner(request.user)
+                else:
+                    allowed = domain.app.user_can(request.user, permission)
+                if allowed:
+                    return view(request, *args, **kwargs)
+                return redirect('home')
             return redirect_to_login(request.get_full_path())
 
-    return wrapper
+        return wrapper
+
+    return decorator
 
 
 def owner_of_domain(view):
-    @wraps(view)
-    def wrapper(request, *args, **kwargs):
-        if request.user.is_authenticated:
-            user = request.user
-            if (
-                user.is_superuser
-                or Domain.objects.filter(
-                    id=kwargs['domain_id'], app__user=user
-                ).exists()
-            ):
-                return view(request, *args, **kwargs)
-            else:
-                return redirect('home')
-        else:
-            return redirect_to_login(request.get_full_path())
-
-    return wrapper
+    return domain_access(owner_only=True)(view)

@@ -7,12 +7,12 @@ from django.core.management import call_command
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render, redirect
 
-from adminconsole.decorators import owner_of_app
+from adminconsole.decorators import app_access
 from adminconsole.models import App
 from adminconsole.views.generic import audit_log, client_address
 
 
-@owner_of_app
+@app_access('update_permissions')
 def update_permissions(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     cmd = ['python', '-m', 'manage', 'update_permissions']
@@ -51,7 +51,7 @@ def update_permissions(request, app_id):
     )
 
 
-@owner_of_app
+@app_access('cleanup_richtext')
 def sanitize_richtext(request, app_id):
     app = get_object_or_404(App, pk=app_id)
     cmd = ['python', '-m', 'manage', 'sanitize_richtext', '--dry-run']

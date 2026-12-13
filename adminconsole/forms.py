@@ -5,6 +5,8 @@ import ssl
 
 from django import forms
 from django.conf import settings
+from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.mail import get_connection
 from django.core.validators import RegexValidator
@@ -27,11 +29,31 @@ from adminconsole.models import (
     Domain,
     AppCronjob,
     AppEnvVar,
+    AppAccess,
     get_available_cronjobs,
     get_python_version_choices,
 )
 from adminconsole.util import generate_secret_key
 from adminconsole.util.git import validate_branch
+
+APP_PERMISSION_LABELS = {
+    'can_deploy': 'Deploy und Neustart',
+    'can_manage_settings': 'Einstellungen verwalten',
+    'can_export': 'Daten exportieren',
+    'can_manage_domains': 'Domains verwalten',
+    'can_manage_cronjobs': 'Cronjobs verwalten',
+    'can_update_permissions': 'Berechtigungen aktualisieren',
+    'can_create_cache_tables': 'Cache-Tabelle erstellen',
+    'can_create_depot_lists': 'Depotlisten erzeugen',
+    'can_cleanup_richtext': 'Rich-Text bereinigen',
+}
+
+
+def _permission_label(field_name):
+    return APP_PERMISSION_LABELS.get(
+        field_name, field_name.removeprefix('can_').replace('_', ' ').capitalize()
+    )
+
 
 # ports of mail servers, the connection test is only made to these ports (setting SMTP_CHECK_PORTS)
 SMTP_CHECK_PORTS = (25, 465, 587, 2525)
@@ -568,6 +590,70 @@ class ProfileForm(forms.Form):
         max_length=100,
         widget=TextInput(attrs={'class': 'form-control'}),
     )
+
+
+class AppInviteForm(forms.Form):
+    email = EmailField(
+        label='E-Mail-Adresse',
+        max_length=254,
+        widget=TextInput(attrs={'class': 'form-control'}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field_name in AppAccess.permission_field_names():
+            self.fields[field_name] = BooleanField(
+                label=_permission_label(field_name),
+                required=False,
+                widget=CheckboxInput(attrs={'class': 'form-check-input'}),
+            )
+
+
+class AppAccessForm(forms.ModelForm):
+    class Meta:
+        model = AppAccess
+        fields = AppAccess.permission_field_names()
+        labels = {
+            field_name: _permission_label(field_name)
+            for field_name in AppAccess.permission_field_names()
+        }
+
+
+class InvitationAcceptForm(forms.Form):
+    username = CharField(
+        label='Benutzername',
+        max_length=150,
+        validators=User._meta.get_field('username').validators,
+        widget=TextInput(attrs={'class': 'form-control'}),
+    )
+    password1 = CharField(
+        label='Passwort',
+        widget=PasswordInput(attrs={'class': 'form-control'}),
+    )
+    password2 = CharField(
+        label='Passwort wiederholen',
+        widget=PasswordInput(attrs={'class': 'form-control'}),
+    )
+
+    def __init__(self, *args, email, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.email = email
+
+    def clean(self):
+        cleaned_data = super().clean()
+        username = cleaned_data.get('username')
+        if username and User.objects.filter(username__iexact=username).exists():
+            self.add_error('username', 'Dieser Benutzername ist bereits vergeben.')
+        password = cleaned_data.get('password1')
+        if password and password != cleaned_data.get('password2'):
+            self.add_error('password2', 'Die Passwörter stimmen nicht überein.')
+        elif password:
+            user = User(username=username or '', email=self.email)
+            try:
+                validate_password(password, user=user)
+            except ValidationError as error:
+                self.add_error('password1', error)
+        return cleaned_data
 
 
 class CronjobForm(forms.Form):
